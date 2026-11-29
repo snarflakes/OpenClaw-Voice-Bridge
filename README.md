@@ -4,6 +4,8 @@ Push-to-talk voice input for OpenClaw, triggered by a hardware button on the Sna
 
 > **Security (v1.3.2):** the transcription endpoint only accepts `.wav` files under `allowedRecordDir` (plugin config, default `/tmp` — where Snarling writes recordings). Paths outside it are rejected with 403, so an authenticated caller can no longer make the plugin read an arbitrary local file and upload it to OpenAI. Point `allowedRecordDir` at your recording directory if you use a custom one.
 
+> **Request limits (v1.3.2):** `/transcribe-and-reply` accepts at most 8 KiB of request body (streaming-enforced, HTTP 413 over the cap) — the endpoint only needs `{ wav_path }`. Reverse proxies should apply a matching body limit as defense in depth.
+
 > **OpenClaw 2026.10.5+ compatibility (fixed in v1.3.2):** 2026.10.5 retires the route runtime scope when a route handler returns; the previously deferred async voice pipeline (`transcribe` + `subagent.run`) was aborted, silently breaking B/X-button transcription. v1.3.2 awaits the pipeline inside the handler. On 2026.10.5+ gateways, run `openclaw plugins update openclaw-voice-bridge` to get ≥ 1.3.2.
 
 ## How It Works
