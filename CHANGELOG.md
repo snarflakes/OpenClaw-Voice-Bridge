@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 (2026-11-29) — CWE-400 request-body cap
+
+- **Request body cap (CWE-400, ClawScan Warning):** `/transcribe-and-reply` now enforces a streaming 8 KiB body-size limit — the endpoint only carries `{ wav_path }` — rejecting oversized fixed-length, chunked, and non-JSON bodies with HTTP 413 before the full body is retained. Applied identically to `index.ts` and shipped `index.mjs`. Regression-tested: oversized JSON → 413, raw 9 KiB non-JSON → 413, near-limit (≪8 KiB) → 200, plus all path-containment cases re-verified.
+
 ## 1.3.2 (2026-11-22) — OpenClaw 2026.10.5 route-scope fix
 
 - **Fix for OpenClaw 2026.10.5+:** the voice pipeline (`transcribe` + `subagent.run`) is now awaited inside the `/transcribe-and-reply` route handler. 2026.10.5 retires the route runtime scope when the handler returns, which aborted the previously deferred async pipeline — B-button transcription silently died on current gateways.

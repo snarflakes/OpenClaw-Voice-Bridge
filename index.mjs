@@ -159,11 +159,22 @@ var index_default = definePluginEntry({
       match: "exact",
       replaceExisting: true,
       handler: async (req, res) => {
+        // Body-size cap (CWE-400 hardening): this endpoint only carries a small
+        // JSON object { wav_path }; reject anything larger with 413.
+        const MAX_BODY_BYTES = 8 * 1024;
         let body = null;
         try {
           const chunks = [];
+          let total = 0;
           for await (const chunk of req) {
-            chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+            const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+            total += buf.length;
+            if (total > MAX_BODY_BYTES) {
+              res.statusCode = 413;
+              res.end(JSON.stringify({ error: "request body too large" }));
+              return true;
+            }
+            chunks.push(buf);
           }
           const raw = Buffer.concat(chunks).toString();
           if (raw) body = JSON.parse(raw);
