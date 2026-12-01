@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.5 (2026-12-01) — CWE-59 link resolution + CWE-400 resource guards
+
+- **CWE-59 (symlink disclosure, Warning):** the recording path is now resolved then re-validated against `allowedRecordDir` *after* resolution (defeats symlinked parent directories), opened with `O_NOFOLLOW` (final-component symlinks rejected via ELOOP), verified as a regular file with a RIFF/WAVE header, and read **through the same verified descriptor** — no reopen, so no TOCTOU window between check and upload. Both `index.ts` and shipped `index.mjs`.
+- **CWE-400 (resource exhaustion, Warning):** 10 MiB recording-size cap checked on the descriptor stat before read; bounded queue (`MAX_CONCURRENT_JOBS = 2`) rejects excess concurrent submissions with HTTP 429; 45 s outbound deadline on the transcription request (destroys stalled uploads); descriptor released before the network phase.
+- Regression-verified with a stub-API harness: valid WAV accepted (200); `/etc/passwd`, traversal, symlinked-parent escape all rejected at validation; symlink to `/etc/passwd` rejected with ELOOP; non-WAV header rejected; oversized body still 413; missing path 400.
+
 ## 1.3.4 (2026-11-30) — docs honesty: no local transcription mode
 
 - README/skill docs claimed users could avoid sending audio to OpenAI by setting `transcriptionModel` — inaccurate: the config only selects an OpenAI model, and the endpoint is hardwired to `api.openai.com`. Corrected all four docs with an explicit note that audio-to-OpenAI is unconditional; a genuine fail-closed local provider is planned for a future release. (Flagged by ClawHub release review.)
