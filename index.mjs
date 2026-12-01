@@ -19,6 +19,11 @@ const DEFAULT_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
 let cachedApiKey = null;
 let configApiKey = null;// Audit hardening: transcription endpoint only accepts .wav files under this dir
 let allowedRecordDir = "/tmp";
+// Audit hardening (v1.3.5): resource-consumption guards
+const MAX_WAV_BYTES = 10 * 1024 * 1024; // 10 MiB recording ceiling
+const MAX_CONCURRENT_JOBS = 2; // bounded queue: excess submissions get 429
+const HTTP_TIMEOUT_MS = 45000; // outbound transcription deadline
+let activeJobs = 0;
 
 async function setSnarlingState(state) {
   try {
@@ -83,7 +88,34 @@ async function resolveOpenAIKey(runtime) {
   return null;
 }
 async function transcribeAudio(audioPath, apiKey, model) {
-  const audioBuffer = await readFile(audioPath);
+  const pathMod = await import("path");
+  const resolvedPath = pathMod.resolve(audioPath);
+  const resolvedDir = pathMod.resolve(allowedRecordDir) + pathMod.sep;
+  if (!resolvedPath.startsWith(resolvedDir)) {
+    throw new Error("path outside allowedRecordDir");
+  }
+  // O_NOFOLLOW: final-component symlinks rejected; regular file + RIFF/WAVE header
+  // verified on the SAME descriptor the content is read through (no TOCTOU reopen).
+  const fs = await import("fs");
+  const constants = await import("constants");
+  const noFollow = constants.O_NOFOLLOW ?? constants.default?.O_NOFOLLOW;
+  const fh = await fs.promises.open(resolvedPath, noFollow);
+  let audioBuffer;
+  try {
+    const st = await fh.stat();
+    if (!st.isFile()) throw new Error("not a regular file");
+    if (st.size > MAX_WAV_BYTES) throw new Error("recording too large");
+    const header = Buffer.alloc(12);
+    await fh.read(header, 0, 12, 0);
+    if (header.toString("latin1").slice(0, 4) !== "RIFF" || header.toString("latin1").slice(8, 12) !== "WAVE") {
+      throw new Error("not a WAV file");
+    }
+    audioBuffer = (await fh.readFile()).subarray(0, MAX_WAV_BYTES);
+    await fh.close();
+  } catch (e) {
+    try { await fh.close(); } catch {}
+    throw e;
+  }
   const boundary = `----FormBoundary${randomUUID().replace(/-/g, "")}`;
   const filename = "recording.wav";
   const parts = [];
@@ -132,6 +164,7 @@ text\r
         });
       });
       req.on("error", (e) => reject(new Error(`Transcription request failed: ${e.message}`)));
+      req.setTimeout(HTTP_TIMEOUT_MS, () => { req.destroy(new Error(`transcription timed out after ${HTTP_TIMEOUT_MS}ms`)); });
       req.write(body);
       req.end();
     }).catch((e) => reject(new Error(`Failed to import https: ${e.message}`)));
@@ -195,6 +228,14 @@ var index_default = definePluginEntry({
           return true;
         }
         debugLog(`/transcribe-and-reply wav_path=${wavPath}`);
+        // Bounded queue (audit hardening): reject excess concurrent submissions.
+        if (activeJobs >= MAX_CONCURRENT_JOBS) {
+          res.statusCode = 429;
+          res.end(JSON.stringify({ error: "busy: transcription already in progress" }));
+          return true;
+        }
+        activeJobs++;
+        const releaseJob = () => { activeJobs = Math.max(0, activeJobs - 1); };
         res.statusCode = 200;
         res.end(JSON.stringify({ status: "transcribing" }));
         await (async () => {
@@ -271,6 +312,8 @@ var index_default = definePluginEntry({
             console.error(`[openclaw-voice-bridge] Error: ${err instanceof Error ? err.message : String(err)}`);
             debugLog(`ERROR: ${err instanceof Error ? err.message + " | " + err.stack : String(err)}`);
             await setSnarlingState("sleeping");
+          } finally {
+            releaseJob();
           }
         })();
         return true;
