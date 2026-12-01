@@ -106,6 +106,8 @@ Previous approaches using `enqueueSystemEvent` + heartbeat wake were unreliable.
 
 To avoid sending audio to OpenAI, you can use a local transcription model by changing the `transcriptionModel` config — but this requires a self-hosted Whisper endpoint.
 
+> **Correction (v1.3.4):** the paragraph above was misleading — `transcriptionModel` only changes which OpenAI model the *OpenAI API* is called with; there is **no local/self-hosted transcription mode** in the current code. The endpoint is hardwired to `api.openai.com`, so audio always leaves the machine to OpenAI regardless of configuration. A genuine local provider (`provider: local` + endpoint URL, fail-closed, no silent OpenAI fallback) is planned for a future release; until then, treat audio-to-OpenAI as unconditional.
+
 ## Known Limitations
 
 - USB mic picks up audio within ~1-2 feet
