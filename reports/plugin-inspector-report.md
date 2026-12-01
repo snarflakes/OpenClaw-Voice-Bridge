@@ -76,31 +76,31 @@ _none_
 
 ## Target OpenClaw Compat Records
 
-| Metric                    | Value                                          |
-| ------------------------- | ---------------------------------------------- |
-| Configured path           | npm:openclaw@2026.9.4                          |
-| Status                    | ok                                             |
-| Requested version         | latest                                         |
-| Resolved version          | 2026.9.4                                       |
-| Range eligibility version | 2026.9.4                                       |
-| Source                    | npm:openclaw                                   |
-| NPM dist-tag              | latest                                         |
-| Prepared cache            | hit                                            |
-| Compat registry           | -                                              |
-| Compat records            | 0                                              |
-| Compat status counts      | -                                              |
-| Record ids                | -                                              |
-| Hook registry             | dist/agent-harness-runtime-BvaKEkqR.d.ts       |
-| Hook names                | 42                                             |
-| API builder               | dist/agent-harness-runtime-BvaKEkqR.d.ts       |
-| API registrars            | 57                                             |
-| Captured registration     | dist/agent-harness-runtime-BvaKEkqR.d.ts       |
-| Captured registrars       | 57                                             |
-| Package metadata          | package.json                                   |
-| Plugin SDK exports        | 338                                            |
-| Manifest types            | dist/install-security-scan.types-DTKUtHF_.d.ts |
-| Manifest fields           | 0                                              |
-| Manifest contract fields  | 22                                             |
+| Metric                    | Value                                |
+| ------------------------- | ------------------------------------ |
+| Configured path           | npm:openclaw@2026.11.12              |
+| Status                    | ok                                   |
+| Requested version         | latest                               |
+| Resolved version          | 2026.11.12                           |
+| Range eligibility version | 2026.11.12                           |
+| Source                    | npm:openclaw                         |
+| NPM dist-tag              | latest                               |
+| Prepared cache            | hit                                  |
+| Compat registry           | -                                    |
+| Compat records            | 0                                    |
+| Compat status counts      | -                                    |
+| Record ids                | -                                    |
+| Hook registry             | dist/config-contracts-CSpqdCuk.d.ts  |
+| Hook names                | 0                                    |
+| API builder               | dist/config-contracts-CSpqdCuk.d.ts  |
+| API registrars            | 56                                   |
+| Captured registration     | dist/config-contracts-CSpqdCuk.d.ts  |
+| Captured registrars       | 56                                   |
+| Package metadata          | package.json                         |
+| Plugin SDK exports        | 369                                  |
+| Manifest types            | dist/manifest-registry-Dc28uXBM.d.ts |
+| Manifest fields           | 0                                    |
+| Manifest contract fields  | 0                                    |
 
 ## Warnings
 
@@ -133,8 +133,7 @@ _none_
 | Fixture               | Code                   | Level | Message                                                                               | Evidence                                                                               | Compat record |
 | --------------------- | ---------------------- | ----- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------- |
 | openclaw-voice-bridge | seam-inventory         | log   | observed 0 hooks, 2 registrations, and 1 manifest contracts                           | registration:definePluginEntry, registration:registerHttpRoute, manifestContract:tools | -             |
-| openclaw-voice-bridge | hook-names-present     | log   | all observed hooks exist in the target OpenClaw hook registry                         | -                                                                                      | -             |
 | openclaw-voice-bridge | api-registrars-present | log   | all observed api.register* calls exist in the target OpenClaw plugin API builder      | registerHttpRoute                                                                      | -             |
 | openclaw-voice-bridge | sdk-exports-present    | log   | all observed plugin SDK imports exist in target OpenClaw package exports              | openclaw/plugin-sdk/plugin-entry                                                       | -             |
-| openclaw-voice-bridge | package-metadata       | log   | selected package metadata for plugin contract checks                                  | package.json, openclaw-voice-bridge, version:1.3.1                                     | -             |
+| openclaw-voice-bridge | package-metadata       | log   | selected package metadata for plugin contract checks                                  | package.json, openclaw-voice-bridge, version:1.3.3                                     | -             |
 | openclaw-voice-bridge | declarative-contracts  | log   | fixture declares manifest contracts that can be checked without executing plugin code | tools                                                                                  | -             |

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4 (2026-11-30) — docs honesty: no local transcription mode
+
+- README/skill docs claimed users could avoid sending audio to OpenAI by setting `transcriptionModel` — inaccurate: the config only selects an OpenAI model, and the endpoint is hardwired to `api.openai.com`. Corrected all four docs with an explicit note that audio-to-OpenAI is unconditional; a genuine fail-closed local provider is planned for a future release. (Flagged by ClawHub release review.)
+
 ## 1.3.3 (2026-11-29) — CWE-400 request-body cap
 
 - **Request body cap (CWE-400, ClawScan Warning):** `/transcribe-and-reply` now enforces a streaming 8 KiB body-size limit — the endpoint only carries `{ wav_path }` — rejecting oversized fixed-length, chunked, and non-JSON bodies with HTTP 413 before the full body is retained. Applied identically to `index.ts` and shipped `index.mjs`. Regression-tested: oversized JSON → 413, raw 9 KiB non-JSON → 413, near-limit (≪8 KiB) → 200, plus all path-containment cases re-verified.
