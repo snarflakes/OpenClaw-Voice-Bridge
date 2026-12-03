@@ -99,12 +99,12 @@ Previous approaches using `enqueueSystemEvent` + heartbeat wake were unreliable.
 
 ⚠️ **Audio is sent to OpenAI for transcription.** When you press X, the recorded audio (WAV file) is transmitted to OpenAI's Whisper API (`api.openai.com/v1/audio/transcriptions`) for speech-to-text conversion. OpenAI may retain transcribed text per their API data retention policy.
 
-- **What's sent:** The raw WAV audio recording (~20 seconds)
+- **What's sent:** The raw WAV audio recording — only the speech window plus short pre-roll/tail (typically a few seconds, 30s maximum)
 - **Where it goes:** OpenAI's servers (US-based)
 - **What's retained:** Check [OpenAI's API data usage policy](https://openai.com/policies/api-data-usage/)
 - **Local data:** The WAV file is deleted after transcription. Debug logs (if enabled) do not contain audio or full API keys.
 
-To avoid sending audio to OpenAI, you can use a local transcription model by changing the `transcriptionModel` config — but this requires a self-hosted Whisper endpoint.
+> **No local transcription mode.** `transcriptionModel` only selects an OpenAI model passed to `api.openai.com`; changing it does **not** keep audio local. The endpoint is hardwired to OpenAI and audio always leaves the machine. A genuine fail-closed local provider is planned for a future release.
 
 ## Known Limitations
 

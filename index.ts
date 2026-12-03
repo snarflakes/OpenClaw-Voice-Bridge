@@ -32,6 +32,8 @@ let cachedApiKey: string | null = null;
 let configApiKey: string | null = null;
 // Audit hardening: transcription endpoint only accepts .wav files under this dir
 let allowedRecordDir: string = "/tmp";
+// Honored transcription model (plugin config; default gpt-4o-mini-transcribe)
+let configuredModel: string = DEFAULT_TRANSCRIPTION_MODEL;
 // Audit hardening (v1.3.5): resource-consumption guards
 const MAX_WAV_BYTES = 10 * 1024 * 1024; // 10 MiB recording ceiling (~9.3 min @16kHz mono 16-bit)
 const MAX_CONCURRENT_JOBS = 2; // bounded queue: excess submissions get 429
@@ -221,6 +223,11 @@ export default definePluginEntry({
     // (default /tmp — where snarling writes voice recordings). Prevents
     // arbitrary local-file reads being uploaded to OpenAI.
     allowedRecordDir = typeof cfg.allowedRecordDir === "string" && cfg.allowedRecordDir ? cfg.allowedRecordDir : "/tmp";
+    // Honor the configured transcription model: type check, length cap, and
+    // safe-charset validation (the model field must not smuggle API params).
+    configuredModel = typeof cfg.transcriptionModel === "string" && cfg.transcriptionModel
+      && /^[A-Za-z0-9._-]{1,64}$/.test(cfg.transcriptionModel)
+      ? cfg.transcriptionModel : DEFAULT_TRANSCRIPTION_MODEL;
 
     console.info("[openclaw-voice-bridge] v3 registering, api keys:", Object.keys(api || {}));
     console.info("[openclaw-voice-bridge] api.runtime:", typeof api?.runtime, api?.runtime ? Object.keys(api.runtime) : 'null');
@@ -304,7 +311,7 @@ export default definePluginEntry({
           await setSnarlingState("processing");
 
           debugLog(`Starting transcription of ${wavPath}`);
-          const transcript = await transcribeAudio(wavPath, apiKey, DEFAULT_TRANSCRIPTION_MODEL);
+          const transcript = await transcribeAudio(wavPath, apiKey, configuredModel);
           console.info(`[openclaw-voice-bridge] Transcript: "${transcript}"`);
           debugLog(`Transcript: "${transcript}"`);
 
@@ -404,7 +411,7 @@ export default definePluginEntry({
       res.statusCode = 200;
       res.end(JSON.stringify({
         version: 3,
-        transcriptionModel: DEFAULT_TRANSCRIPTION_MODEL,
+        transcriptionModel: configuredModel,
         authAvailable: cachedApiKey ? true : "unknown"
       }));
       return true;

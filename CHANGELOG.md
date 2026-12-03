@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.7 (2026-12-03) — bundled-skill privacy correction + honored transcriptionModel
+
+- **Bundled skill corrected (ClawScan finding):** `skills/openclaw-voice-bridge/SKILL.md` still carried the stale claim that changing `transcriptionModel` avoids sending audio to OpenAI. Replaced with the accurate statement: `transcriptionModel` only selects an OpenAI model passed to `api.openai.com`; there is no local transcription mode. Also corrected its stale "~20 seconds" capture figure to the actual speech-window description. (Root README/SKILL were corrected in 1.3.4; the bundled copy was missed then.)
+- **`transcriptionModel` is now honored:** the route handler previously passed a hardcoded default model to the API regardless of config. The configured value is now validated (type, ≤64 chars, safe charset `[A-Za-z0-9._-]` so the model field cannot smuggle multipart/API parameters) and used for the transcription request; invalid values fall back to the default. `/audio-status` reports the honored model. Both `index.ts` and shipped `index.mjs`.
+- Remediation items 1–2 from the review addressed; item 3 (fail-closed local-only rejection) and item 4 (explicit provider setting) remain deferred to the planned genuine local-provider release (1.4.0).
+
 ## 1.3.6 (2026-12-03) — canonical (realpath) containment for CWE-59
 
 - **Correction to 1.3.5:** the previous containment check was lexical (`path.resolve()` + prefix compare). `resolve()` does not follow symlinks, so a symlinked parent directory whose target lies OUTSIDE `allowedRecordDir` passed the check and was opened anyway (realpath-level escape). Verified regression case: `/tmp/linkdir/sub/secret.wav` with `linkdir/sub -> ~/...` uploaded from outside the dir.
