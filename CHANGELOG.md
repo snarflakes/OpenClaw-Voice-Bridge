@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.6 (2026-12-03) — canonical (realpath) containment for CWE-59
+
+- **Correction to 1.3.5:** the previous containment check was lexical (`path.resolve()` + prefix compare). `resolve()` does not follow symlinks, so a symlinked parent directory whose target lies OUTSIDE `allowedRecordDir` passed the check and was opened anyway (realpath-level escape). Verified regression case: `/tmp/linkdir/sub/secret.wav` with `linkdir/sub -> ~/...` uploaded from outside the dir.
+- **v1.3.6 enforcement:** `realpath()` is applied to BOTH the candidate path and `allowedRecordDir`, followed by a separator-aware containment compare — symlink chains now resolve to their true location before the check, so any path that escapes the recording directory is rejected regardless of link placement. `O_NOFOLLOW` descriptor open, regular-file + RIFF/WAVE validation, 10 MiB cap, and read-through-verified-fd are retained unchanged.
+- **Documented residual risk:** canonical checks do not fully eliminate TOCTOU when an untrusted principal has write access INSIDE the trusted recording directory (file/dir replacement between realpath and open). Mitigated by deployment guidance: use a dedicated private recordings directory with restrictive ownership, not the shared `/tmp`, when untrusted local principal(s) exist. README updated accordingly.
+- **index.ts bug fix:** `audioBuffer` was scoped inside the descriptor `try` block but used after it — compile error latent in the TypeScript copy (the shipped `.mjs` was correct). Both copies now share the same structure and the package entry point matches the tested artifact.
+- Regression battery (9 cases): valid WAV inside dir accepted; symlinked parent → outside target rejected; final-component symlink → outside rejected; `/etc/passwd` traversal rejected (403/validation); non-WAV header rejected; >10 MiB rejected; missing path surfaced as not-resolvable; concurrency 3-submission burst yields one 429 (2-cap enforced); repeat valid reads stable post-battery (no race crash).
+
 ## 1.3.5 (2026-12-01) — CWE-59 link resolution + CWE-400 resource guards
 
 - **CWE-59 (symlink disclosure, Warning):** the recording path is now resolved then re-validated against `allowedRecordDir` *after* resolution (defeats symlinked parent directories), opened with `O_NOFOLLOW` (final-component symlinks rejected via ELOOP), verified as a regular file with a RIFF/WAVE header, and read **through the same verified descriptor** — no reopen, so no TOCTOU window between check and upload. Both `index.ts` and shipped `index.mjs`.

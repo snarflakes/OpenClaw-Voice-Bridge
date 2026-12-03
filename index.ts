@@ -118,15 +118,28 @@ async function resolveOpenAIKey(runtime: any): Promise<string | null> {
 // contents through the SAME verified descriptor (no reopen => no TOCTOU).
 const fsOpen = (p: string, fl: number) => import('fs').then(fs => fs.promises.open(p, fl));
 async function transcribeAudio(audioPath: string, apiKey: string, model: string): Promise<string> {
-  const resolvedPath = pathResolve(audioPath);
-  const resolvedDir = pathResolve(allowedRecordDir) + pathSep;
-  if (!resolvedPath.startsWith(resolvedDir)) {
+  // v1.3.6 canonical containment: realpath BOTH the allowed dir and the candidate,
+  // then a separator-aware prefix compare. realpath follows every component, so
+  // symlinked parent directories can no longer masquerade as inside-allowed.
+  // Remaining race (dir swap between realpath and open) requires write access to
+  // the trusted recording directory — covered by the private-dir guidance in README.
+  const fsPromises = (await import('fs')).promises;
+  let canonicalPath: string;
+  let canonicalDir: string;
+  try {
+    canonicalPath = await fsPromises.realpath(audioPath);
+    canonicalDir = await fsPromises.realpath(allowedRecordDir);
+  } catch (e: any) {
+    throw new Error(`recording path not resolvable (${e?.code ?? e?.message ?? e})`);
+  }
+  if (canonicalPath !== canonicalDir && !canonicalPath.startsWith(canonicalDir + pathSep)) {
     throw new Error("path outside allowedRecordDir");
   }
-  // O_NOFOLLOW: final-component symlinks rejected. O_NONBLOCK avoids FIFO hangs.
+  // O_NOFOLLOW: final-component symlinks rejected.
   const constants = await import('constants');
   const noFollow = (constants as any).O_NOFOLLOW ?? (constants as any).default?.O_NOFOLLOW;
-  const fh = await fsOpen(resolvedPath, noFollow);
+  const fh = await fsOpen(canonicalPath, noFollow);
+  let audioBuffer: Buffer;
   try {
     const st = await fh.stat();
     if (!st.isFile()) throw new Error("not a regular file");
@@ -136,7 +149,7 @@ async function transcribeAudio(audioPath: string, apiKey: string, model: string)
     if (header.toString('latin1').slice(0,4) !== 'RIFF' || header.toString('latin1').slice(8,12) !== 'WAVE') {
       throw new Error("not a WAV file");
     }
-    const audioBuffer = (await fh.readFile()).subarray(0, MAX_WAV_BYTES);
+    audioBuffer = (await fh.readFile()).subarray(0, MAX_WAV_BYTES);
     // Release the verified descriptor before the long network phase.
     await fh.close();
   } catch (e: any) {
@@ -248,7 +261,8 @@ export default definePluginEntry({
         return true;
       }
 
-      // Path containment (audit hardening): only .wav files under allowedRecordDir.
+      // Lexical pre-check (cheap early rejection; canonical symlink-aware
+      // containment is enforced in transcribeAudio).
       const resolvedWav = pathResolve(String(wavPath));
       const resolvedDir = pathResolve(allowedRecordDir) + pathSep;
       if (!resolvedWav.startsWith(resolvedDir) || !resolvedWav.toLowerCase().endsWith(".wav")) {

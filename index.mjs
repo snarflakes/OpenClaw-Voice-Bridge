@@ -89,9 +89,21 @@ async function resolveOpenAIKey(runtime) {
 }
 async function transcribeAudio(audioPath, apiKey, model) {
   const pathMod = await import("path");
-  const resolvedPath = pathMod.resolve(audioPath);
-  const resolvedDir = pathMod.resolve(allowedRecordDir) + pathMod.sep;
-  if (!resolvedPath.startsWith(resolvedDir)) {
+  // v1.3.6 canonical containment: realpath BOTH the allowed dir and the candidate,
+  // then a separator-aware prefix compare. realpath follows every component, so
+  // symlinked parent directories can no longer masquerade as inside-allowed.
+  // Remaining race (dir swap between realpath and open) requires write access to
+  // the trusted recording directory — covered by the private-dir guidance in README.
+  const fsPromises = (await import("fs")).promises;
+  let canonicalPath;
+  let canonicalDir;
+  try {
+    canonicalPath = await fsPromises.realpath(audioPath);
+    canonicalDir = await fsPromises.realpath(allowedRecordDir);
+  } catch (e) {
+    throw new Error(`recording path not resolvable (${e?.code ?? e?.message ?? e})`);
+  }
+  if (canonicalPath !== canonicalDir && !canonicalPath.startsWith(canonicalDir + pathMod.sep)) {
     throw new Error("path outside allowedRecordDir");
   }
   // O_NOFOLLOW: final-component symlinks rejected; regular file + RIFF/WAVE header
@@ -99,7 +111,7 @@ async function transcribeAudio(audioPath, apiKey, model) {
   const fs = await import("fs");
   const constants = await import("constants");
   const noFollow = constants.O_NOFOLLOW ?? constants.default?.O_NOFOLLOW;
-  const fh = await fs.promises.open(resolvedPath, noFollow);
+  const fh = await fs.promises.open(canonicalPath, noFollow);
   let audioBuffer;
   try {
     const st = await fh.stat();
@@ -219,7 +231,8 @@ var index_default = definePluginEntry({
           res.end(JSON.stringify({ error: "wav_path required" }));
           return true;
         }
-        // Path containment (audit hardening): only .wav files under allowedRecordDir.
+        // Lexical pre-check (cheap early rejection; canonical symlink-aware
+        // containment is enforced in transcribeAudio).
         const resolvedWav = pathResolve(String(wavPath));
         const resolvedDir = pathResolve(allowedRecordDir) + pathSep;
         if (!resolvedWav.startsWith(resolvedDir) || !resolvedWav.toLowerCase().endsWith(".wav")) {

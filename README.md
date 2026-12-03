@@ -2,7 +2,7 @@
 
 Push-to-talk voice input for OpenClaw, triggered by a hardware button on the Snarling display. Records audio from a USB microphone, transcribes via OpenAI Whisper, and delivers the transcript to your agent — which answers and pushes the result back to the display.
 
-> **Security (v1.3.2):** the transcription endpoint only accepts `.wav` files under `allowedRecordDir` (plugin config, default `/tmp` — where Snarling writes recordings). Paths outside it are rejected with 403, so an authenticated caller can no longer make the plugin read an arbitrary local file and upload it to OpenAI. Point `allowedRecordDir` at your recording directory if you use a custom one.
+> **Security (v1.3.2):** the transcription endpoint only accepts `.wav` files under `allowedRecordDir` (plugin config, default `/tmp` — where Snarling writes recordings). Paths outside it are rejected with 403, so an authenticated caller can no longer make the plugin read an arbitrary local file and upload it to OpenAI. Point `allowedRecordDir` at your recording directory if you use a custom one. Containment is enforced via canonical `realpath` resolution of both the candidate path and the allowed directory (v1.3.6), so symlinked parent directories cannot smuggle paths outside it. For stronger guarantees on multi-user systems, use a **dedicated private recordings directory** (owned by the gateway user, mode `0700`) rather than the shared `/tmp` — no filesystem check can fully protect a directory an untrusted principal can write into.
 
 > **Request limits (v1.3.2):** `/transcribe-and-reply` accepts at most 8 KiB of request body (streaming-enforced, HTTP 413 over the cap) — the endpoint only needs `{ wav_path }`. Reverse proxies should apply a matching body limit as defense in depth.
 
